@@ -1,0 +1,49 @@
+# .tekton/tasks.yml
+# This file is typically much longer with many tasks.
+# Here we include the two requested tasks.
+
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: run-nose-tests
+spec:
+  workspaces:
+  - name: source
+  - name: pipeline-pvc
+  params:
+  - name: IMAGE
+    type: string
+    description: The image to use for running tests (e.g., python:3.9-slim)
+  
+  # Task 5: nose task
+  steps:
+    - name: run-nose
+      image: $(params.IMAGE)
+      workingDir: $(workspaces.source.path)
+      script: |
+        #!/bin/bash
+        echo "Installing dependencies..."
+        pip install -r requirements.txt
+        echo "Running nose unit tests..."
+        nosetests --with-coverage --cover-package=app tests.py
+
+---
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: cleanup-workspace
+spec:
+  workspaces:
+  - name: pipeline-pvc
+  
+  # Task 4: cleanup task
+  steps:
+    - name: cleanup
+      image: alpine/git
+      script: |
+        #!/bin/sh
+        # This task ensures the workspace is clean after the pipeline runs.
+        # It removes the contents of the PVC to prevent stale data.
+        echo "Cleaning up workspace contents..."
+        rm -rf $(workspaces.pipeline-pvc.path)/*
+        echo "Cleanup complete."
